@@ -6,8 +6,14 @@
  * OpenAPI spec version: 0.1.0
  */
 
+export * from "./economicEvent";
+export * from "./economicEventImpact";
+export * from "./economicEventType";
+export * from "./fearGreedData";
 export * from "./getSignalsParams";
 export * from "./healthStatus";
+export * from "./macroSentiment";
+export * from "./macroSentimentSentimentBias";
 export * from "./settings";
 export * from "./signal";
 export * from "./signalList";

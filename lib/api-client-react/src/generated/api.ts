@@ -19,6 +19,7 @@ import type {
 import type {
   GetSignalsParams,
   HealthStatus,
+  MacroSentiment,
   Settings,
   Signal,
   SignalList,
@@ -845,3 +846,78 @@ export const useTriggerEngine = <
 > => {
   return useMutation(getTriggerEngineMutationOptions(options));
 };
+
+/**
+ * @summary Get macro economic sentiment, Fear & Greed index, and upcoming events
+ */
+export const getGetMacroSentimentUrl = () => {
+  return `/api/macro`;
+};
+
+export const getMacroSentiment = async (
+  options?: RequestInit,
+): Promise<MacroSentiment> => {
+  return customFetch<MacroSentiment>(getGetMacroSentimentUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetMacroSentimentQueryKey = () => {
+  return [`/api/macro`] as const;
+};
+
+export const getGetMacroSentimentQueryOptions = <
+  TData = Awaited<ReturnType<typeof getMacroSentiment>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getMacroSentiment>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetMacroSentimentQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getMacroSentiment>>
+  > = ({ signal }) => getMacroSentiment({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getMacroSentiment>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetMacroSentimentQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getMacroSentiment>>
+>;
+export type GetMacroSentimentQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Get macro economic sentiment, Fear & Greed index, and upcoming events
+ */
+
+export function useGetMacroSentiment<
+  TData = Awaited<ReturnType<typeof getMacroSentiment>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getMacroSentiment>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetMacroSentimentQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}

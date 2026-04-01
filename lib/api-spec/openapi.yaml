@@ -15,6 +15,8 @@ tags:
     description: Performance statistics
   - name: settings
     description: Signal engine settings
+  - name: macro
+    description: Macro economic news and sentiment
 paths:
   /healthz:
     get:
@@ -193,6 +195,19 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/TriggerResult"
+
+  /macro:
+    get:
+      operationId: getMacroSentiment
+      tags: [macro]
+      summary: Get macro economic sentiment, Fear & Greed index, and upcoming events
+      responses:
+        "200":
+          description: Macro sentiment data
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MacroSentiment"
 
 components:
   schemas:
@@ -430,3 +445,78 @@ components:
         - triggered
         - newSignals
         - symbols
+
+    FearGreedData:
+      type: object
+      properties:
+        value:
+          type: number
+          description: "0 = Extreme Fear, 100 = Extreme Greed"
+        classification:
+          type: string
+        timestamp:
+          type: string
+      required:
+        - value
+        - classification
+        - timestamp
+
+    EconomicEvent:
+      type: object
+      properties:
+        date:
+          type: string
+          format: date
+        name:
+          type: string
+        impact:
+          type: string
+          enum: [HIGH, MEDIUM, LOW]
+        description:
+          type: string
+        type:
+          type: string
+          enum: [FOMC, NFP, CPI, PPI, GDP, FOMC_MINUTES, OTHER]
+      required:
+        - date
+        - name
+        - impact
+        - description
+        - type
+
+    MacroSentiment:
+      type: object
+      properties:
+        fearGreed:
+          oneOf:
+            - $ref: "#/components/schemas/FearGreedData"
+            - type: "null"
+        upcomingEvents:
+          type: array
+          items:
+            $ref: "#/components/schemas/EconomicEvent"
+        todayEvents:
+          type: array
+          items:
+            $ref: "#/components/schemas/EconomicEvent"
+        sentimentBias:
+          type: string
+          enum: [BULLISH, BEARISH, NEUTRAL]
+        confidenceModifier:
+          type: number
+        cryptoImpact:
+          type: string
+        summary:
+          type: string
+        fetchedAt:
+          type: string
+          format: date-time
+      required:
+        - fearGreed
+        - upcomingEvents
+        - todayEvents
+        - sentimentBias
+        - confidenceModifier
+        - cryptoImpact
+        - summary
+        - fetchedAt

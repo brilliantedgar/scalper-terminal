@@ -3,6 +3,7 @@ import { desc, eq } from "drizzle-orm";
 import { ema, rsi, macd, bollingerBands } from "./indicators";
 import { fetchCandles } from "./marketData";
 import { sendTelegramSignal } from "./telegram";
+import { getMacroSentiment, getDirectionalModifier } from "./macroNews";
 import { logger } from "./logger";
 
 interface SignalResult {
@@ -182,6 +183,19 @@ export async function runSignalEngine(): Promise<{ newSignals: number; symbols: 
     return { newSignals: 0, symbols: [] };
   }
 
+  // Fetch macro sentiment once per engine run (cached internally)
+  const macro = await getMacroSentiment().catch((err) => {
+    logger.warn({ err }, "Macro sentiment fetch failed, skipping macro adjustments");
+    return null;
+  });
+
+  if (macro) {
+    logger.info(
+      { fng: macro.fearGreed?.value, modifier: macro.confidenceModifier, bias: macro.sentimentBias },
+      "Macro context loaded"
+    );
+  }
+
   const symbols = settings.symbols ?? ["XAUUSD", "BTCUSDT", "ETHUSDT", "BNBUSDT"];
   let newSignals = 0;
   const signalledSymbols: string[] = [];
@@ -216,6 +230,13 @@ export async function runSignalEngine(): Promise<{ newSignals: number; symbols: 
         continue;
       }
 
+      // Apply macro confidence modifier (only for crypto symbols)
+      if (macro && symbol !== "XAUUSD") {
+        const macroMod = getDirectionalModifier(macro, signal.direction);
+        signal.confidence = Math.max(10, Math.min(95, signal.confidence + macroMod));
+        logger.debug({ symbol, macroMod, finalConfidence: signal.confidence }, "Macro modifier applied");
+      }
+
       if (signal.confidence < settings.minConfidence) {
         logger.debug({ symbol, confidence: signal.confidence }, "Signal below confidence threshold");
         continue;
@@ -239,7 +260,7 @@ export async function runSignalEngine(): Promise<{ newSignals: number; symbols: 
 
       let telegramSent = false;
       if (settings.telegramEnabled) {
-        telegramSent = await sendTelegramSignal(signal);
+        telegramSent = await sendTelegramSignal(signal, macro ?? undefined);
       }
 
       await db.insert(signalsTable).values({

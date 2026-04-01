@@ -1,21 +1,60 @@
-import { useGetSignals, useGetStats, useGetLatestSignals } from "@workspace/api-client-react";
+import { useGetSignals, useGetStats, useGetLatestSignals, useGetMacroSentiment } from "@workspace/api-client-react";
 import { formatPrice, formatPriceCompact, formatDate } from "@/lib/format";
-import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
-import { Send, Target, TrendingDown, TrendingUp, Activity } from "lucide-react";
+import { Send, Target, TrendingDown, TrendingUp, Activity, AlertTriangle, Newspaper, Calendar } from "lucide-react";
+
+function fngColor(v: number) {
+  if (v <= 20) return "text-red-600";
+  if (v <= 40) return "text-orange-500";
+  if (v <= 60) return "text-yellow-400";
+  if (v <= 80) return "text-lime-400";
+  return "text-green-400";
+}
+
+function fngBgColor(v: number) {
+  if (v <= 20) return "bg-red-600";
+  if (v <= 40) return "bg-orange-500";
+  if (v <= 60) return "bg-yellow-400";
+  if (v <= 80) return "bg-lime-400";
+  return "bg-green-400";
+}
+
+function fngEmoji(v: number) {
+  if (v <= 20) return "😱";
+  if (v <= 40) return "😨";
+  if (v <= 60) return "😐";
+  if (v <= 80) return "😏";
+  return "🤑";
+}
+
+function impactBadge(impact: string) {
+  if (impact === "HIGH") return "bg-red-500/20 text-red-400 border-red-500/30";
+  if (impact === "MEDIUM") return "bg-yellow-500/20 text-yellow-400 border-yellow-500/30";
+  return "bg-muted text-muted-foreground border-muted";
+}
+
+function biasBadge(bias: string) {
+  if (bias === "BULLISH") return "bg-green-500/20 text-green-400 border-green-500/30";
+  if (bias === "BEARISH") return "bg-red-500/20 text-red-400 border-red-500/30";
+  return "bg-muted text-muted-foreground border-muted";
+}
 
 export default function Dashboard() {
   const { data: stats } = useGetStats({ query: { refetchInterval: 10000 } });
   const { data: signals } = useGetSignals({ limit: 20 }, { query: { refetchInterval: 10000 } });
   const { data: latestSignals } = useGetLatestSignals({ query: { refetchInterval: 10000 } });
+  const { data: macro } = useGetMacroSentiment({ query: { refetchInterval: 5 * 60 * 1000 } });
+
+  const hasTodayEvents = (macro?.todayEvents?.length ?? 0) > 0;
+  const highImpactToday = macro?.todayEvents?.filter((e) => e.impact === "HIGH") ?? [];
 
   return (
     <div className="flex-1 overflow-auto bg-background p-6">
       <div className="mb-6 flex flex-col gap-4">
         <div className="flex items-center justify-between">
           <h1 className="text-2xl font-bold tracking-tight">Real-Time Dashboard</h1>
-          {/* Ticker tape for latest signals */}
           <div className="hidden md:flex items-center gap-4 bg-muted/50 px-4 py-2 rounded-md border border-border">
             <span className="text-xs text-muted-foreground uppercase font-bold">LATEST:</span>
             {latestSignals?.slice(0, 3).map(sig => (
@@ -27,7 +66,7 @@ export default function Dashboard() {
             ))}
           </div>
         </div>
-        
+
         {/* Stats Bar */}
         <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
           <Card className="bg-card border-border">
@@ -71,13 +110,132 @@ export default function Dashboard() {
         </div>
       </div>
 
+      {/* ── Macro Sentiment Panel ──────────────────────────────────────────── */}
+      <div className="mb-6">
+        <h2 className="text-lg font-semibold border-b border-border pb-2 mb-4 flex items-center gap-2">
+          <Newspaper className="h-5 w-5 text-blue-400" />
+          Macro Sentiment
+          {highImpactToday.length > 0 && (
+            <span className="ml-1 flex items-center gap-1 text-red-400 text-sm font-normal">
+              <AlertTriangle className="h-4 w-4" />
+              HIGH-IMPACT EVENT TODAY
+            </span>
+          )}
+        </h2>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          {/* Fear & Greed Index */}
+          <Card className="bg-card border-border">
+            <CardContent className="p-4">
+              <p className="text-xs text-muted-foreground uppercase font-bold mb-3">Crypto Fear &amp; Greed</p>
+              {macro?.fearGreed ? (
+                <>
+                  <div className="flex items-end gap-3 mb-3">
+                    <span className={`text-5xl font-mono font-bold ${fngColor(macro.fearGreed.value)}`}>
+                      {macro.fearGreed.value}
+                    </span>
+                    <div className="pb-1">
+                      <span className="text-2xl">{fngEmoji(macro.fearGreed.value)}</span>
+                    </div>
+                  </div>
+                  <div className="w-full h-2 rounded-full bg-muted overflow-hidden mb-2">
+                    <div
+                      className={`h-full rounded-full transition-all ${fngBgColor(macro.fearGreed.value)}`}
+                      style={{ width: `${macro.fearGreed.value}%` }}
+                    />
+                  </div>
+                  <div className="flex justify-between text-[10px] text-muted-foreground mb-3">
+                    <span>Extreme Fear</span>
+                    <span>Extreme Greed</span>
+                  </div>
+                  <Badge variant="outline" className={`text-xs ${fngColor(macro.fearGreed.value)}`}>
+                    {macro.fearGreed.classification}
+                  </Badge>
+                </>
+              ) : (
+                <div className="text-muted-foreground text-sm py-4 text-center">Loading F&G data...</div>
+              )}
+            </CardContent>
+          </Card>
+
+          {/* Market Bias & Summary */}
+          <Card className="bg-card border-border">
+            <CardContent className="p-4">
+              <p className="text-xs text-muted-foreground uppercase font-bold mb-3">Macro Bias</p>
+              {macro ? (
+                <div className="space-y-3">
+                  <div className="flex items-center gap-2">
+                    <Badge variant="outline" className={`text-sm font-semibold px-3 py-1 ${biasBadge(macro.sentimentBias)}`}>
+                      {macro.sentimentBias}
+                    </Badge>
+                    {macro.confidenceModifier !== 0 && (
+                      <span className={`text-xs font-mono ${macro.confidenceModifier > 0 ? 'text-green-400' : 'text-red-400'}`}>
+                        {macro.confidenceModifier > 0 ? `+${macro.confidenceModifier}` : macro.confidenceModifier}% conf adj
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-xs text-muted-foreground leading-relaxed">{macro.summary}</p>
+                  <div className="border-t border-border pt-2">
+                    <p className="text-[10px] text-blue-300 leading-relaxed">{macro.cryptoImpact}</p>
+                  </div>
+                </div>
+              ) : (
+                <div className="text-muted-foreground text-sm py-4 text-center">Loading...</div>
+              )}
+            </CardContent>
+          </Card>
+
+          {/* Upcoming Events */}
+          <Card className="bg-card border-border">
+            <CardContent className="p-4">
+              <p className="text-xs text-muted-foreground uppercase font-bold mb-3 flex items-center gap-1">
+                <Calendar className="h-3 w-3" /> Upcoming Events
+              </p>
+              {macro ? (
+                <div className="space-y-2">
+                  {hasTodayEvents && macro.todayEvents.map((ev, i) => (
+                    <div key={i} className="flex items-start gap-2 p-2 rounded bg-red-500/5 border border-red-500/20">
+                      <AlertTriangle className="h-3 w-3 text-red-400 mt-0.5 flex-shrink-0" />
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1 mb-0.5">
+                          <Badge variant="outline" className={`text-[9px] px-1 py-0 ${impactBadge(ev.impact)}`}>{ev.impact}</Badge>
+                          <span className="text-[9px] text-red-400 font-bold">TODAY</span>
+                        </div>
+                        <p className="text-xs font-semibold text-foreground leading-tight">{ev.name}</p>
+                      </div>
+                    </div>
+                  ))}
+                  {macro.upcomingEvents.slice(0, hasTodayEvents ? 3 : 4).map((ev, i) => (
+                    <div key={i} className="flex items-start gap-2 py-1.5 border-b border-border last:border-0">
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-1 mb-0.5">
+                          <Badge variant="outline" className={`text-[9px] px-1 py-0 ${impactBadge(ev.impact)}`}>{ev.impact}</Badge>
+                          <span className="text-[9px] text-muted-foreground font-mono">{ev.date}</span>
+                        </div>
+                        <p className="text-xs text-foreground leading-tight">{ev.name}</p>
+                      </div>
+                    </div>
+                  ))}
+                  {!macro.upcomingEvents.length && !hasTodayEvents && (
+                    <p className="text-xs text-muted-foreground">No major events in next 7 days</p>
+                  )}
+                </div>
+              ) : (
+                <div className="text-muted-foreground text-sm py-4 text-center">Loading...</div>
+              )}
+            </CardContent>
+          </Card>
+        </div>
+      </div>
+
+      {/* ── Latest Signals ─────────────────────────────────────────────────── */}
       <div className="space-y-4">
         <h2 className="text-lg font-semibold border-b border-border pb-2">Latest Signals</h2>
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
           {signals?.map((signal) => {
             const isBuy = signal.direction === 'BUY';
             const isGold = signal.symbol === 'XAUUSD';
-            
+
             return (
               <Card key={signal.id} className="bg-card border-border flex flex-col" data-testid={`card-signal-${signal.id}`}>
                 <CardHeader className="p-4 pb-2 flex flex-row items-center justify-between space-y-0">
@@ -128,13 +286,13 @@ export default function Dashboard() {
                           {signal.confidence}%
                         </span>
                       </div>
-                      <Progress 
-                        value={signal.confidence} 
-                        className="h-1.5" 
-                        indicatorClassName={signal.confidence >= 70 ? 'bg-green-500' : signal.confidence >= 50 ? 'bg-yellow-500' : 'bg-red-500'} 
+                      <Progress
+                        value={signal.confidence}
+                        className="h-1.5"
+                        indicatorClassName={signal.confidence >= 70 ? 'bg-green-500' : signal.confidence >= 50 ? 'bg-yellow-500' : 'bg-red-500'}
                       />
                     </div>
-                    
+
                     <div className="flex items-center justify-between text-xs pt-2 border-t border-border">
                       <div className="flex gap-2 text-muted-foreground">
                         <span>{signal.timeframe}</span>

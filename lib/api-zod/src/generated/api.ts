@@ -247,3 +247,56 @@ export const TriggerEngineResponse = zod.object({
   newSignals: zod.number(),
   symbols: zod.array(zod.string()),
 });
+
+/**
+ * @summary Get macro economic sentiment, Fear & Greed index, and upcoming events
+ */
+export const GetMacroSentimentResponse = zod.object({
+  fearGreed: zod.union([
+    zod.object({
+      value: zod.number().describe("0 = Extreme Fear, 100 = Extreme Greed"),
+      classification: zod.string(),
+      timestamp: zod.string(),
+    }),
+    zod.null(),
+  ]),
+  upcomingEvents: zod.array(
+    zod.object({
+      date: zod.coerce.date(),
+      name: zod.string(),
+      impact: zod.enum(["HIGH", "MEDIUM", "LOW"]),
+      description: zod.string(),
+      type: zod.enum([
+        "FOMC",
+        "NFP",
+        "CPI",
+        "PPI",
+        "GDP",
+        "FOMC_MINUTES",
+        "OTHER",
+      ]),
+    }),
+  ),
+  todayEvents: zod.array(
+    zod.object({
+      date: zod.coerce.date(),
+      name: zod.string(),
+      impact: zod.enum(["HIGH", "MEDIUM", "LOW"]),
+      description: zod.string(),
+      type: zod.enum([
+        "FOMC",
+        "NFP",
+        "CPI",
+        "PPI",
+        "GDP",
+        "FOMC_MINUTES",
+        "OTHER",
+      ]),
+    }),
+  ),
+  sentimentBias: zod.enum(["BULLISH", "BEARISH", "NEUTRAL"]),
+  confidenceModifier: zod.number(),
+  cryptoImpact: zod.string(),
+  summary: zod.string(),
+  fetchedAt: zod.coerce.date(),
+});

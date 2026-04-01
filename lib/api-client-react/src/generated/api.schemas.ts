@@ -108,6 +108,63 @@ export interface TriggerResult {
   symbols: string[];
 }
 
+export interface FearGreedData {
+  /** 0 = Extreme Fear, 100 = Extreme Greed */
+  value: number;
+  classification: string;
+  timestamp: string;
+}
+
+export type EconomicEventImpact =
+  (typeof EconomicEventImpact)[keyof typeof EconomicEventImpact];
+
+export const EconomicEventImpact = {
+  HIGH: "HIGH",
+  MEDIUM: "MEDIUM",
+  LOW: "LOW",
+} as const;
+
+export type EconomicEventType =
+  (typeof EconomicEventType)[keyof typeof EconomicEventType];
+
+export const EconomicEventType = {
+  FOMC: "FOMC",
+  NFP: "NFP",
+  CPI: "CPI",
+  PPI: "PPI",
+  GDP: "GDP",
+  FOMC_MINUTES: "FOMC_MINUTES",
+  OTHER: "OTHER",
+} as const;
+
+export interface EconomicEvent {
+  date: string;
+  name: string;
+  impact: EconomicEventImpact;
+  description: string;
+  type: EconomicEventType;
+}
+
+export type MacroSentimentSentimentBias =
+  (typeof MacroSentimentSentimentBias)[keyof typeof MacroSentimentSentimentBias];
+
+export const MacroSentimentSentimentBias = {
+  BULLISH: "BULLISH",
+  BEARISH: "BEARISH",
+  NEUTRAL: "NEUTRAL",
+} as const;
+
+export interface MacroSentiment {
+  fearGreed: FearGreedData | null;
+  upcomingEvents: EconomicEvent[];
+  todayEvents: EconomicEvent[];
+  sentimentBias: MacroSentimentSentimentBias;
+  confidenceModifier: number;
+  cryptoImpact: string;
+  summary: string;
+  fetchedAt: string;
+}
+
 export type GetSignalsParams = {
   symbol?: string;
   direction?: string;
