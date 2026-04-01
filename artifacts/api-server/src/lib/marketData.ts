@@ -16,6 +16,61 @@ const SYMBOL_BASE_PRICES: Record<string, number> = {
   BNBUSDT: 590,
 };
 
+// ── TradingView Real-Time Quote (TVC:GOLD → FX:XAUUSD) ───────────────────────
+// TradingView's global scanner provides live OHLC for TVC:GOLD — the same
+// price shown on tradingview.com/chart/?symbol=FX:XAUUSD (XAUUSD spot gold).
+// Gold is a TradingView-native commodity index, so the global/scan endpoint
+// is used instead of the forex scanner.
+// This call provides the real-time price; Yahoo Finance supplies the history.
+
+interface TVQuote {
+  close: number;
+  open: number;
+  high: number;
+  low: number;
+}
+
+let tvQuoteCache: { data: TVQuote; cachedAt: number } | null = null;
+const TV_CACHE_TTL_MS = 30 * 1000; // 30 seconds
+
+async function fetchTradingViewQuote(): Promise<TVQuote | null> {
+  if (tvQuoteCache && Date.now() - tvQuoteCache.cachedAt < TV_CACHE_TTL_MS) {
+    return tvQuoteCache.data;
+  }
+  try {
+    const res = await fetch("https://scanner.tradingview.com/global/scan", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Origin": "https://www.tradingview.com",
+        "Referer": "https://www.tradingview.com/",
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
+      },
+      body: JSON.stringify({
+        symbols: { tickers: ["TVC:GOLD"], query: { types: [] } },
+        columns: ["close", "open", "high", "low"],
+      }),
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!res.ok) throw new Error(`TradingView HTTP ${res.status}`);
+    const json = await res.json() as { data?: Array<{ s: string; d: [number, number, number, number] }> };
+    const entry = json.data?.[0];
+    if (!entry || entry.d[0] == null) throw new Error("Empty TradingView response");
+    const quote: TVQuote = {
+      close: entry.d[0],
+      open:  entry.d[1] ?? entry.d[0],
+      high:  entry.d[2] ?? entry.d[0],
+      low:   entry.d[3] ?? entry.d[0],
+    };
+    tvQuoteCache = { data: quote, cachedAt: Date.now() };
+    logger.info({ tvSymbol: "TVC:GOLD", price: quote.close, high: quote.high, low: quote.low }, "TradingView TVC:GOLD (FX:XAUUSD) live quote fetched");
+    return quote;
+  } catch (err) {
+    logger.debug({ err: String(err) }, "TradingView scanner unavailable, using cached or skipping");
+    return tvQuoteCache?.data ?? null;
+  }
+}
+
 // ── Yahoo Finance (OANDA-sourced spot gold + forex) ───────────────────────────
 // Yahoo Finance sources XAU/USD from OANDA via their forex feed.
 // Ticker: XAUUSD=X (spot gold vs USD)
@@ -233,38 +288,65 @@ export async function fetchCandles(
   limit: number = 100
 ): Promise<Candle[]> {
 
-  // XAU/USD: Yahoo Finance (OANDA-sourced) is the primary, highest-quality source
+  // ── XAU/USD: TradingView FX:XAUUSD (live) + Yahoo Finance (history) ─────────
+  // Strategy:
+  //  1. Fetch historical 5-min candles from Yahoo Finance (XAUUSD=X or GC=F)
+  //  2. Fetch live current price from TradingView scanner (FX:XAUUSD)
+  //  3. If TradingView succeeds, patch the latest candle with TradingView's price
+  //     so the signal engine always sees the TradingView real-time price.
   if (symbol === "XAUUSD") {
-    const sources = [
-      {
-        name: "Yahoo Finance / OANDA (XAUUSD=X)",
-        fn: () => fetchFromYahooFinance("XAUUSD=X", interval, limit),
-      },
-      {
-        name: "Yahoo Finance / OANDA (GC=F futures)",
-        fn: () => fetchFromYahooFinance("GC=F", interval, limit),
-      },
-      {
-        name: "CoinGecko (tether-gold)",
-        fn: () => fetchFromCoinGecko("XAUUSD"),
-      },
-    ];
+    let candles: Candle[] | null = null;
 
-    for (const source of sources) {
+    // Step 1 — Historical candles
+    const histSources = [
+      { name: "Yahoo Finance / XAUUSD=X", fn: () => fetchFromYahooFinance("XAUUSD=X", interval, limit) },
+      { name: "Yahoo Finance / GC=F",     fn: () => fetchFromYahooFinance("GC=F",      interval, limit) },
+      { name: "CoinGecko",                fn: () => fetchFromCoinGecko("XAUUSD") },
+    ];
+    for (const src of histSources) {
       try {
-        const candles = await source.fn();
-        if (candles.length >= 30) {
-          logger.info({ symbol, source: source.name, count: candles.length, latestClose: candles[candles.length - 1].close }, "XAU/USD market data fetched");
-          return candles;
-        }
-        logger.debug({ symbol, source: source.name, count: candles.length }, "Too few XAU candles, trying next");
-      } catch (err) {
-        logger.debug({ symbol, source: source.name, err: String(err) }, "XAU/USD source failed, trying next");
-      }
+        const result = await src.fn();
+        if (result.length >= 30) { candles = result; break; }
+      } catch { /* try next */ }
     }
 
-    logger.warn({ symbol }, "All XAU/USD external sources failed — using generated candles");
-    return generateRealisticCandles(symbol, limit);
+    if (!candles) {
+      logger.warn({ symbol }, "All XAU/USD historical sources failed — using generated candles");
+      candles = generateRealisticCandles(symbol, limit);
+    }
+
+    // Step 2 — TradingView TVC:GOLD (FX:XAUUSD) live quote
+    const tvQuote = await fetchTradingViewQuote();
+
+    if (tvQuote) {
+      // Step 3 — Patch latest candle with TradingView live price
+      const last = candles[candles.length - 1];
+      candles[candles.length - 1] = {
+        ...last,
+        close:  tvQuote.close,
+        // Expand the last candle's high/low to include the TradingView price
+        high:   Math.max(last.high, tvQuote.close),
+        low:    Math.min(last.low,  tvQuote.close),
+      };
+      logger.info(
+        {
+          symbol,
+          source: "TradingView TVC:GOLD (FX:XAUUSD) + Yahoo Finance history",
+          tvPrice: tvQuote.close,
+          tvHigh: tvQuote.high,
+          tvLow: tvQuote.low,
+          candleCount: candles.length,
+        },
+        "XAU/USD: TradingView TVC:GOLD live price applied to latest candle"
+      );
+    } else {
+      logger.info(
+        { symbol, source: "Yahoo Finance only", candleCount: candles.length, latestClose: candles[candles.length - 1].close },
+        "XAU/USD: using Yahoo Finance price (TradingView unavailable)"
+      );
+    }
+
+    return candles;
   }
 
   // Binance Futures crypto symbols
