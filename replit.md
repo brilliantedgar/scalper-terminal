@@ -63,8 +63,10 @@ artifacts-monorepo/
 - Minimum score 65 + minimum 3 confirming reasons required
 
 ### Market Data (`artifacts/api-server/src/lib/marketData.ts`)
-- Tries Binance Futures → Binance Spot → CoinGecko → realistic generated candles
-- Geo-restriction fallback ensures signals always work
+- **XAU/USD**: Yahoo Finance history (XAUUSD=X / GC=F) + TradingView TVC:GOLD live price patch (30 s cache)
+- **Crypto PERP**: Batches BINANCE:BTCUSDTPERP / ETHUSDTPERP / BNBUSDTPERP in one TradingView crypto/scan call; falls back to spot if PERP unavailable; patches latest candle for each symbol
+- History fallback chain: Binance Futures → Binance Spot → CoinGecko → realistic generated candles
+- All TradingView quotes are individually cached at 30 s TTL; the batch call is shared across all 3 crypto symbols
 
 ### Telegram Integration (`artifacts/api-server/src/lib/telegram.ts`)
 - Formatted signal alerts with HTML parse mode
