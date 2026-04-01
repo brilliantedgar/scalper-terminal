@@ -82,7 +82,7 @@ export default function Signals() {
                 <TableHead>Dir</TableHead>
                 <TableHead className="text-right">Entry</TableHead>
                 <TableHead className="text-right">SL</TableHead>
-                <TableHead className="text-right">TP1</TableHead>
+                <TableHead className="text-right">Take Profits</TableHead>
                 <TableHead className="text-right">Conf</TableHead>
                 <TableHead>Indicators</TableHead>
                 <TableHead>Outcome</TableHead>
@@ -123,7 +123,13 @@ export default function Signals() {
                       </TableCell>
                       <TableCell className="text-right font-mono">{formatPrice(signal.entryPrice, signal.symbol)}</TableCell>
                       <TableCell className="text-right font-mono text-red-400">{formatPrice(signal.stopLoss, signal.symbol)}</TableCell>
-                      <TableCell className="text-right font-mono text-green-400">{formatPrice(signal.takeProfit1, signal.symbol)}</TableCell>
+                      <TableCell className="text-right">
+                        <div className="flex flex-col gap-0.5 items-end font-mono text-[10px]">
+                          <span className="text-green-400"><span className="text-muted-foreground mr-1">TP1</span>{formatPrice(signal.takeProfit1, signal.symbol)}</span>
+                          <span className="text-green-500"><span className="text-muted-foreground mr-1">TP2</span>{formatPrice(signal.takeProfit2, signal.symbol)}</span>
+                          <span className="text-green-600"><span className="text-muted-foreground mr-1">TP3</span>{formatPrice(signal.takeProfit3, signal.symbol)}</span>
+                        </div>
+                      </TableCell>
                       <TableCell className="text-right">
                         <span className={`font-mono ${signal.confidence >= 70 ? 'text-green-500' : signal.confidence >= 50 ? 'text-yellow-500' : 'text-red-500'}`}>
                           {signal.confidence}%

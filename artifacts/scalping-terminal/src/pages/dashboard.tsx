@@ -1,5 +1,5 @@
 import { useGetSignals, useGetStats, useGetLatestSignals } from "@workspace/api-client-react";
-import { formatPrice, formatDate } from "@/lib/format";
+import { formatPrice, formatPriceCompact, formatDate } from "@/lib/format";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
@@ -103,10 +103,19 @@ export default function Dashboard() {
                     </div>
                     <div className="col-span-2">
                       <span className="text-muted-foreground text-xs block mb-1">TAKE PROFITS</span>
-                      <div className="flex gap-2">
-                        <Badge variant="outline" className="text-green-400 border-green-400/20 text-[10px]">TP1 {formatPrice(signal.takeProfit1, signal.symbol)}</Badge>
-                        <Badge variant="outline" className="text-green-500 border-green-500/20 text-[10px]">TP2 {formatPrice(signal.takeProfit2, signal.symbol)}</Badge>
-                        <Badge variant="outline" className="text-green-600 border-green-600/20 text-[10px]">TP3 {formatPrice(signal.takeProfit3, signal.symbol)}</Badge>
+                      <div className="grid grid-cols-3 gap-1">
+                        <div className="bg-green-500/5 border border-green-500/20 rounded px-1 py-1 text-center min-w-0">
+                          <span className="text-[9px] text-muted-foreground block">TP1</span>
+                          <span className="font-mono text-[9px] text-green-400 font-semibold block leading-tight">{formatPriceCompact(signal.takeProfit1)}</span>
+                        </div>
+                        <div className="bg-green-500/5 border border-green-500/20 rounded px-1 py-1 text-center min-w-0">
+                          <span className="text-[9px] text-muted-foreground block">TP2</span>
+                          <span className="font-mono text-[9px] text-green-500 font-semibold block leading-tight">{formatPriceCompact(signal.takeProfit2)}</span>
+                        </div>
+                        <div className="bg-green-500/5 border border-green-500/20 rounded px-1 py-1 text-center min-w-0">
+                          <span className="text-[9px] text-muted-foreground block">TP3</span>
+                          <span className="font-mono text-[9px] text-green-600 font-semibold block leading-tight">{formatPriceCompact(signal.takeProfit3)}</span>
+                        </div>
                       </div>
                     </div>
                   </div>
