@@ -39,11 +39,28 @@ artifacts-monorepo/
 ## Scalping Terminal Features
 
 ### Signal Engine (`artifacts/api-server/src/lib/signalEngine.ts`)
-- Multi-factor technical analysis: EMA crossover, RSI, MACD, Bollinger Bands, volume confirmation
+- Multi-factor technical analysis: EMA crossover, RSI(6+14), MACD, Bollinger Bands, volume confirmation
+- ADX(14) trend strength filter for both gold and crypto strategies
+- StochRSI overbought/oversold detection
+- Pin bar and engulfing candlestick pattern recognition
+- Minimum 3-factor confluence gate (prevents low-quality signals)
 - Confidence scoring 0-100 based on indicator confluence
 - ATR-based dynamic stop loss and take profit levels (3 targets)
 - 5-minute cooldown per symbol/direction to prevent duplicates
 - Configurable minimum confidence threshold (default 65%)
+
+### Gold Strategy (`artifacts/api-server/src/lib/goldStrategy.ts`)
+- Specialized XAU/USD strategy with 13 technical factors
+- ADX(14) required > 18 (prevents ranging market signals)
+- EMA20/EMA50 trend + slope alignment
+- MACD histogram turn + cross + divergence
+- Bollinger Bands bounce/rejection
+- Stochastic RSI oversold/overbought zones
+- Pin bar (hammer/shooting star) + engulfing candle patterns
+- Asian range breakout detection
+- ATR volatility gate (atrPct < 0.0004 = skip quiet markets)
+- London/NY/Overlap session scoring; Asian session penalised
+- Minimum score 65 + minimum 3 confirming reasons required
 
 ### Market Data (`artifacts/api-server/src/lib/marketData.ts`)
 - Tries Binance Futures → Binance Spot → CoinGecko → realistic generated candles

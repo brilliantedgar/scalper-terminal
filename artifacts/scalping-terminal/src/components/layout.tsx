@@ -1,7 +1,19 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation } from "wouter";
-import { Activity, BarChart2, Settings, LayoutDashboard } from "lucide-react";
 import { useHealthCheck } from "@workspace/api-client-react";
+
+function LiveClock() {
+  const [time, setTime] = useState(new Date());
+  useEffect(() => {
+    const t = setInterval(() => setTime(new Date()), 1000);
+    return () => clearInterval(t);
+  }, []);
+  return (
+    <span className="font-mono text-[11px] text-[#858585]">
+      {time.toUTCString().slice(17, 25)} UTC
+    </span>
+  );
+}
 
 export function Layout({ children }: { children: React.ReactNode }) {
   const [location] = useLocation();
@@ -12,53 +24,68 @@ export function Layout({ children }: { children: React.ReactNode }) {
   }, []);
 
   const navItems = [
-    { href: "/", label: "Dashboard", icon: LayoutDashboard },
-    { href: "/signals", label: "Signals", icon: Activity },
-    { href: "/stats", label: "Stats", icon: BarChart2 },
-    { href: "/settings", label: "Settings", icon: Settings },
+    { href: "/",         label: "DASHBOARD",  key: "dashboard" },
+    { href: "/signals",  label: "SIGNALS",    key: "signals"   },
+    { href: "/stats",    label: "ANALYTICS",  key: "stats"     },
+    { href: "/settings", label: "SETTINGS",   key: "settings"  },
   ];
 
   return (
-    <div className="flex h-screen overflow-hidden bg-background text-foreground">
-      {/* Sidebar */}
-      <aside className="w-64 border-r border-border bg-card flex flex-col">
-        <div className="h-14 flex items-center px-4 border-b border-border font-bold text-lg tracking-tight">
-          <span className="text-primary mr-2">⚡</span> TERMINAL
+    <div className="flex h-screen overflow-hidden bg-[#0A0A0A] text-[#E6E6E6] font-mono">
+      {/* ── Sidebar ──────────────────────────────────────────────────────── */}
+      <aside className="w-48 border-r border-[#1E1E1E] bg-[#0D0D0D] flex flex-col flex-shrink-0">
+
+        {/* Logo / Branding */}
+        <div className="h-12 flex items-center px-4 border-b border-[#1E1E1E]">
+          <span className="text-[#F37021] font-bold text-base tracking-widest">XSCALP</span>
+          <span className="ml-1 text-[#333] text-base">▌</span>
         </div>
-        
-        <nav className="flex-1 py-4 flex flex-col gap-1 px-2">
+
+        {/* Nav */}
+        <nav className="flex-1 py-3 flex flex-col">
           {navItems.map((item) => {
-            const Icon = item.icon;
             const isActive = location === item.href;
-            
             return (
               <Link
                 key={item.href}
                 href={item.href}
-                className={`flex items-center gap-3 px-3 py-2 rounded-md text-sm font-medium transition-colors ${
-                  isActive 
-                    ? "bg-accent text-accent-foreground" 
-                    : "text-muted-foreground hover:bg-accent/50 hover:text-foreground"
-                }`}
-                data-testid={`nav-link-${item.label.toLowerCase()}`}
+                className={`
+                  flex items-center gap-0 px-0 py-2 text-[11px] font-bold tracking-widest
+                  transition-colors relative
+                  ${isActive
+                    ? "text-[#F37021] bg-[#1A0E00]"
+                    : "text-[#606060] hover:text-[#B0B0B0] hover:bg-[#131313]"
+                  }
+                `}
+                data-testid={`nav-link-${item.key}`}
               >
-                <Icon className="h-4 w-4" />
-                {item.label}
+                {/* Active indicator bar */}
+                <span className={`absolute left-0 top-0 bottom-0 w-[3px] ${isActive ? 'bg-[#F37021]' : 'bg-transparent'}`} />
+                <span className="pl-5">{item.label}</span>
               </Link>
             );
           })}
         </nav>
-        
-        <div className="p-4 border-t border-border text-xs flex items-center justify-between">
-          <span className="text-muted-foreground">Engine Status</span>
-          <div className="flex items-center gap-2">
-            <span className={`h-2 w-2 rounded-full ${health ? "bg-green-500" : "bg-red-500"}`} />
-            <span className="font-mono">{health ? "ONLINE" : "OFFLINE"}</span>
+
+        {/* System Status */}
+        <div className="border-t border-[#1E1E1E]">
+          <div className="px-4 py-2 flex items-center justify-between">
+            <span className="text-[10px] text-[#505050] tracking-widest">ENGINE</span>
+            <div className="flex items-center gap-1.5">
+              <span className={`h-1.5 w-1.5 ${health ? "bg-[#00C073]" : "bg-[#FF3133]"}`} style={{display:'inline-block'}} />
+              <span className={`text-[10px] font-bold tracking-wider ${health ? "text-[#00C073]" : "text-[#FF3133]"}`}>
+                {health ? "ONLINE" : "OFFLINE"}
+              </span>
+            </div>
+          </div>
+          <div className="px-4 pb-3 flex items-center justify-between">
+            <span className="text-[10px] text-[#505050] tracking-widest">TIME</span>
+            <LiveClock />
           </div>
         </div>
       </aside>
 
-      {/* Main Content */}
+      {/* ── Main Content ─────────────────────────────────────────────────── */}
       <main className="flex-1 flex flex-col overflow-hidden">
         {children}
       </main>

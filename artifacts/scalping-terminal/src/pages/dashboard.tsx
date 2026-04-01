@@ -1,330 +1,329 @@
 import { useGetSignals, useGetStats, useGetLatestSignals, useGetMacroSentiment } from "@workspace/api-client-react";
 import { formatPrice, formatPriceCompact, formatDate } from "@/lib/format";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { Progress } from "@/components/ui/progress";
-import { Send, Target, TrendingDown, TrendingUp, Activity, AlertTriangle, Newspaper, Calendar } from "lucide-react";
+import { AlertTriangle, Send } from "lucide-react";
+
+// ── Helpers ───────────────────────────────────────────────────────────────────
 
 function fngColor(v: number) {
-  if (v <= 20) return "text-red-600";
-  if (v <= 40) return "text-orange-500";
-  if (v <= 60) return "text-yellow-400";
-  if (v <= 80) return "text-lime-400";
-  return "text-green-400";
+  if (v <= 20) return "#FF3133";
+  if (v <= 40) return "#FF8C42";
+  if (v <= 60) return "#F5C842";
+  if (v <= 80) return "#7ECF8E";
+  return "#00C073";
 }
 
-function fngBgColor(v: number) {
-  if (v <= 20) return "bg-red-600";
-  if (v <= 40) return "bg-orange-500";
-  if (v <= 60) return "bg-yellow-400";
-  if (v <= 80) return "bg-lime-400";
-  return "bg-green-400";
+function fngLabel(v: number) {
+  if (v <= 20) return "EXTREME FEAR";
+  if (v <= 40) return "FEAR";
+  if (v <= 60) return "NEUTRAL";
+  if (v <= 80) return "GREED";
+  return "EXTREME GREED";
 }
 
-function fngEmoji(v: number) {
-  if (v <= 20) return "😱";
-  if (v <= 40) return "😨";
-  if (v <= 60) return "😐";
-  if (v <= 80) return "😏";
-  return "🤑";
+function impactColor(impact: string) {
+  if (impact === "HIGH")   return "#FF3133";
+  if (impact === "MEDIUM") return "#F5C842";
+  return "#606060";
 }
 
-function impactBadge(impact: string) {
-  if (impact === "HIGH") return "bg-red-500/20 text-red-400 border-red-500/30";
-  if (impact === "MEDIUM") return "bg-yellow-500/20 text-yellow-400 border-yellow-500/30";
-  return "bg-muted text-muted-foreground border-muted";
+// ── Sub-components ────────────────────────────────────────────────────────────
+
+function PanelHeader({ label, right }: { label: string; right?: React.ReactNode }) {
+  return (
+    <div className="bb-panel-header">
+      <span className="bb-label flex-1">{label}</span>
+      {right}
+    </div>
+  );
 }
 
-function biasBadge(bias: string) {
-  if (bias === "BULLISH") return "bg-green-500/20 text-green-400 border-green-500/30";
-  if (bias === "BEARISH") return "bg-red-500/20 text-red-400 border-red-500/30";
-  return "bg-muted text-muted-foreground border-muted";
+function StatCell({ label, value, color = "#F0F0F0", sub }: { label: string; value: string | number; color?: string; sub?: string }) {
+  return (
+    <div className="bb-panel border-r border-b border-[#1E1E1E] p-3 flex flex-col gap-1">
+      <span className="bb-label">{label}</span>
+      <span className="text-xl font-bold" style={{ color }}>{value}</span>
+      {sub && <span className="text-[10px]" style={{ color: "#606060" }}>{sub}</span>}
+    </div>
+  );
 }
+
+// ── Main Dashboard ────────────────────────────────────────────────────────────
 
 export default function Dashboard() {
   const { data: stats } = useGetStats({ query: { refetchInterval: 10000 } });
-  const { data: signals } = useGetSignals({ limit: 20 }, { query: { refetchInterval: 10000 } });
+  const { data: signals } = useGetSignals({ limit: 12 }, { query: { refetchInterval: 10000 } });
   const { data: latestSignals } = useGetLatestSignals({ query: { refetchInterval: 10000 } });
   const { data: macro } = useGetMacroSentiment({ query: { refetchInterval: 5 * 60 * 1000 } });
 
-  const hasTodayEvents = (macro?.todayEvents?.length ?? 0) > 0;
   const highImpactToday = macro?.todayEvents?.filter((e) => e.impact === "HIGH") ?? [];
+  const fng = macro?.fearGreed?.value ?? 0;
 
   return (
-    <div className="flex-1 overflow-auto bg-background p-6">
-      <div className="mb-6 flex flex-col gap-4">
-        <div className="flex items-center justify-between">
-          <h1 className="text-2xl font-bold tracking-tight">Real-Time Dashboard</h1>
-          <div className="hidden md:flex items-center gap-4 bg-muted/50 px-4 py-2 rounded-md border border-border">
-            <span className="text-xs text-muted-foreground uppercase font-bold">LATEST:</span>
-            {latestSignals?.slice(0, 3).map(sig => (
-              <div key={sig.id} className="flex items-center gap-2 text-xs font-mono">
-                <span className={sig.symbol === 'XAUUSD' ? 'text-amber-500' : 'text-blue-400'}>{sig.symbol}</span>
-                <span className={sig.direction === 'BUY' ? 'text-green-500' : 'text-red-500'}>{sig.direction}</span>
-                <span>{formatPrice(sig.entryPrice, sig.symbol)}</span>
-              </div>
-            ))}
-          </div>
-        </div>
+    <div className="flex-1 overflow-auto bg-[#0A0A0A] flex flex-col">
 
-        {/* Stats Bar */}
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-          <Card className="bg-card border-border">
-            <CardContent className="p-4 flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium text-muted-foreground">Win Rate</p>
-                <p className="text-2xl font-bold" data-testid="stat-winrate">{stats?.winRate.toFixed(1) || 0}%</p>
-              </div>
-              <Target className="h-8 w-8 text-primary opacity-50" />
-            </CardContent>
-          </Card>
-          <Card className="bg-card border-border">
-            <CardContent className="p-4 flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium text-muted-foreground">Total Signals</p>
-                <p className="text-2xl font-bold" data-testid="stat-totalsignals">{stats?.totalSignals || 0}</p>
-              </div>
-              <Activity className="h-8 w-8 text-blue-500 opacity-50" />
-            </CardContent>
-          </Card>
-          <Card className="bg-card border-border">
-            <CardContent className="p-4 flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium text-muted-foreground">Wins / Losses</p>
-                <p className="text-2xl font-bold text-green-500" data-testid="stat-wl">
-                  {stats?.wins || 0} <span className="text-muted-foreground text-sm font-normal">/</span> <span className="text-red-500">{stats?.losses || 0}</span>
-                </p>
-              </div>
-              <TrendingUp className="h-8 w-8 text-green-500 opacity-50" />
-            </CardContent>
-          </Card>
-          <Card className="bg-card border-border">
-            <CardContent className="p-4 flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium text-muted-foreground">Pending</p>
-                <p className="text-2xl font-bold text-yellow-500" data-testid="stat-pending">{stats?.pending || 0}</p>
-              </div>
-              <TrendingDown className="h-8 w-8 text-yellow-500 opacity-50" />
-            </CardContent>
-          </Card>
-        </div>
+      {/* ── Top Ticker Bar ─────────────────────────────────────────────── */}
+      <div className="flex-shrink-0 h-9 bg-[#0D0D0D] border-b border-[#1E1E1E] flex items-center px-4 gap-6">
+        <span className="text-[10px] font-bold text-[#F37021] tracking-widest">XSCALP TERMINAL</span>
+        <span className="text-[#1E1E1E]">|</span>
+        {highImpactToday.length > 0 && (
+          <span className="flex items-center gap-1 text-[10px] text-[#FF3133] font-bold tracking-wider">
+            <AlertTriangle className="h-3 w-3" />
+            HIGH-IMPACT TODAY: {highImpactToday.map(e => e.name).join(" · ")}
+          </span>
+        )}
+        <div className="flex-1" />
+        {latestSignals?.slice(0, 4).map(sig => (
+          <div key={sig.id} className="flex items-center gap-1.5 text-[10px] font-mono">
+            <span style={{ color: sig.symbol === 'XAUUSD' ? '#F5C842' : '#6CB4FF' }}>{sig.symbol}</span>
+            <span style={{ color: sig.direction === 'BUY' ? '#00C073' : '#FF3133' }} className="font-bold">{sig.direction}</span>
+            <span className="text-[#858585]">{formatPriceCompact(sig.entryPrice)}</span>
+          </div>
+        ))}
       </div>
 
-      {/* ── Macro Sentiment Panel ──────────────────────────────────────────── */}
-      <div className="mb-6">
-        <h2 className="text-lg font-semibold border-b border-border pb-2 mb-4 flex items-center gap-2">
-          <Newspaper className="h-5 w-5 text-blue-400" />
-          Macro Sentiment
-          {highImpactToday.length > 0 && (
-            <span className="ml-1 flex items-center gap-1 text-red-400 text-sm font-normal">
-              <AlertTriangle className="h-4 w-4" />
-              HIGH-IMPACT EVENT TODAY
-            </span>
-          )}
-        </h2>
+      {/* ── Stats Row ──────────────────────────────────────────────────── */}
+      <div className="flex-shrink-0 grid grid-cols-4 border-b border-[#1E1E1E]">
+        <StatCell
+          label="WIN RATE"
+          value={`${(stats?.winRate ?? 0).toFixed(1)}%`}
+          color={stats?.winRate ?? 0 >= 50 ? "#00C073" : "#FF3133"}
+          sub={`${stats?.wins ?? 0}W / ${stats?.losses ?? 0}L`}
+        />
+        <StatCell label="TOTAL SIGNALS" value={stats?.totalSignals ?? 0} sub="all time" />
+        <StatCell
+          label="PENDING"
+          value={stats?.pending ?? 0}
+          color="#F5C842"
+          sub="open positions"
+        />
+        <StatCell
+          label="AVG CONFIDENCE"
+          value={`${(stats?.avgConfidence ?? 0).toFixed(1)}%`}
+          color="#F37021"
+          sub="signal quality"
+        />
+      </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          {/* Fear & Greed Index */}
-          <Card className="bg-card border-border">
-            <CardContent className="p-4">
-              <p className="text-xs text-muted-foreground uppercase font-bold mb-3">Crypto Fear &amp; Greed</p>
-              {macro?.fearGreed ? (
-                <>
-                  <div className="flex items-end gap-3 mb-3">
-                    <span className={`text-5xl font-mono font-bold ${fngColor(macro.fearGreed.value)}`}>
-                      {macro.fearGreed.value}
-                    </span>
-                    <div className="pb-1">
-                      <span className="text-2xl">{fngEmoji(macro.fearGreed.value)}</span>
-                    </div>
-                  </div>
-                  <div className="w-full h-2 rounded-full bg-muted overflow-hidden mb-2">
-                    <div
-                      className={`h-full rounded-full transition-all ${fngBgColor(macro.fearGreed.value)}`}
-                      style={{ width: `${macro.fearGreed.value}%` }}
-                    />
-                  </div>
-                  <div className="flex justify-between text-[10px] text-muted-foreground mb-3">
-                    <span>Extreme Fear</span>
-                    <span>Extreme Greed</span>
-                  </div>
-                  <Badge variant="outline" className={`text-xs ${fngColor(macro.fearGreed.value)}`}>
-                    {macro.fearGreed.classification}
-                  </Badge>
-                </>
-              ) : (
-                <div className="text-muted-foreground text-sm py-4 text-center">Loading F&G data...</div>
-              )}
-            </CardContent>
-          </Card>
+      {/* ── Macro Sentiment ────────────────────────────────────────────── */}
+      <div className="flex-shrink-0 border-b border-[#1E1E1E]">
+        <div className="bb-panel-header border-b border-[#1E1E1E]">
+          <span className="bb-label flex-1">MACRO INTELLIGENCE</span>
+          <span className="text-[10px] text-[#505050]">Fear &amp; Greed · Bias · Events</span>
+        </div>
 
-          {/* Market Bias & Impact */}
-          <Card className="bg-card border-border">
-            <CardContent className="p-4">
-              <p className="text-xs text-muted-foreground uppercase font-bold mb-3">Macro Bias</p>
-              {macro ? (
-                <div className="space-y-3">
-                  <div className="flex items-center gap-2">
-                    <Badge variant="outline" className={`text-sm font-semibold px-3 py-1 ${biasBadge(macro.sentimentBias)}`}>
-                      {macro.sentimentBias}
-                    </Badge>
-                    {macro.confidenceModifier !== 0 && (
-                      <span className={`text-xs font-mono ${macro.confidenceModifier > 0 ? 'text-green-400' : 'text-red-400'}`}>
-                        {macro.confidenceModifier > 0 ? `+${macro.confidenceModifier}` : macro.confidenceModifier}% adj
-                      </span>
-                    )}
-                  </div>
-                  <p className="text-xs text-muted-foreground leading-relaxed">{macro.summary}</p>
+        <div className="grid grid-cols-3 divide-x divide-[#1E1E1E]">
 
-                  {/* XAU/USD Gold Impact */}
-                  <div className="border border-amber-500/20 bg-amber-500/5 rounded p-2">
-                    <p className="text-[10px] text-amber-400 font-semibold uppercase mb-1">XAU/USD Outlook</p>
-                    <p className="text-[10px] text-amber-300/80 leading-relaxed">{macro.goldImpact}</p>
-                  </div>
-
-                  {/* Crypto Impact */}
-                  <div className="border border-blue-500/20 bg-blue-500/5 rounded p-2">
-                    <p className="text-[10px] text-blue-400 font-semibold uppercase mb-1">Crypto Outlook</p>
-                    <p className="text-[10px] text-blue-300/80 leading-relaxed">{macro.cryptoImpact}</p>
+          {/* Fear & Greed */}
+          <div className="p-4">
+            <p className="bb-label mb-3">CRYPTO FEAR &amp; GREED INDEX</p>
+            {macro?.fearGreed ? (
+              <>
+                <div className="flex items-end gap-4 mb-3">
+                  <span className="text-5xl font-bold leading-none" style={{ color: fngColor(fng), fontVariantNumeric: 'tabular-nums' }}>
+                    {fng}
+                  </span>
+                  <div className="pb-1 flex flex-col gap-0.5">
+                    <span className="text-[11px] font-bold tracking-wider" style={{ color: fngColor(fng) }}>{fngLabel(fng)}</span>
+                    <span className="text-[10px] text-[#505050]">{macro.fearGreed.classification}</span>
                   </div>
                 </div>
-              ) : (
-                <div className="text-muted-foreground text-sm py-4 text-center">Loading...</div>
-              )}
-            </CardContent>
-          </Card>
+                {/* BB-style gauge bar */}
+                <div className="relative h-3 bg-[#1A1A1A] border border-[#2A2A2A] mb-1">
+                  <div
+                    className="absolute left-0 top-0 bottom-0 transition-all"
+                    style={{ width: `${fng}%`, background: fngColor(fng) }}
+                  />
+                  {/* Tick marks */}
+                  {[20,40,60,80].map(t => (
+                    <div key={t} className="absolute top-0 bottom-0 w-px bg-[#2A2A2A]" style={{ left: `${t}%` }} />
+                  ))}
+                </div>
+                <div className="flex justify-between text-[9px] text-[#404040]">
+                  <span>FEAR</span><span>NEUTRAL</span><span>GREED</span>
+                </div>
+              </>
+            ) : (
+              <div className="text-[#505050] text-xs py-4">FETCHING DATA...</div>
+            )}
+          </div>
 
-          {/* Upcoming Events */}
-          <Card className="bg-card border-border">
-            <CardContent className="p-4">
-              <p className="text-xs text-muted-foreground uppercase font-bold mb-3 flex items-center gap-1">
-                <Calendar className="h-3 w-3" /> Upcoming Events
-              </p>
-              {macro ? (
-                <div className="space-y-2">
-                  {hasTodayEvents && macro.todayEvents.map((ev, i) => (
-                    <div key={i} className="flex items-start gap-2 p-2 rounded bg-red-500/5 border border-red-500/20">
-                      <AlertTriangle className="h-3 w-3 text-red-400 mt-0.5 flex-shrink-0" />
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-1 mb-0.5">
-                          <Badge variant="outline" className={`text-[9px] px-1 py-0 ${impactBadge(ev.impact)}`}>{ev.impact}</Badge>
-                          <span className="text-[9px] text-red-400 font-bold">TODAY</span>
-                        </div>
-                        <p className="text-xs font-semibold text-foreground leading-tight">{ev.name}</p>
-                      </div>
-                    </div>
-                  ))}
-                  {macro.upcomingEvents.slice(0, hasTodayEvents ? 3 : 4).map((ev, i) => (
-                    <div key={i} className="flex items-start gap-2 py-1.5 border-b border-border last:border-0">
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center gap-1 mb-0.5">
-                          <Badge variant="outline" className={`text-[9px] px-1 py-0 ${impactBadge(ev.impact)}`}>{ev.impact}</Badge>
-                          <span className="text-[9px] text-muted-foreground font-mono">{ev.date}</span>
-                        </div>
-                        <p className="text-xs text-foreground leading-tight">{ev.name}</p>
-                      </div>
-                    </div>
-                  ))}
-                  {!macro.upcomingEvents.length && !hasTodayEvents && (
-                    <p className="text-xs text-muted-foreground">No major events in next 7 days</p>
+          {/* Macro Bias */}
+          <div className="p-4">
+            <p className="bb-label mb-3">MARKET BIAS</p>
+            {macro ? (
+              <div className="space-y-3">
+                <div className="flex items-center gap-3">
+                  <span
+                    className="text-lg font-bold tracking-widest px-3 py-1 border"
+                    style={{
+                      color:        macro.sentimentBias === "BULLISH" ? "#00C073" : macro.sentimentBias === "BEARISH" ? "#FF3133" : "#F5C842",
+                      borderColor:  macro.sentimentBias === "BULLISH" ? "#00C073" : macro.sentimentBias === "BEARISH" ? "#FF3133" : "#F5C842",
+                      background:   macro.sentimentBias === "BULLISH" ? "#00C07310" : macro.sentimentBias === "BEARISH" ? "#FF313310" : "#F5C84210",
+                    }}
+                  >
+                    {macro.sentimentBias}
+                  </span>
+                  {macro.confidenceModifier !== 0 && (
+                    <span className="text-[11px] font-mono" style={{ color: macro.confidenceModifier > 0 ? "#00C073" : "#FF3133" }}>
+                      {macro.confidenceModifier > 0 ? "+" : ""}{macro.confidenceModifier}% ADJ
+                    </span>
                   )}
                 </div>
-              ) : (
-                <div className="text-muted-foreground text-sm py-4 text-center">Loading...</div>
-              )}
-            </CardContent>
-          </Card>
+                <p className="text-[11px] text-[#858585] leading-relaxed">{macro.summary}</p>
+
+                <div className="border-l-2 border-[#F5C842] pl-3">
+                  <p className="text-[10px] text-[#F5C842] font-bold tracking-wider mb-1">XAU/USD</p>
+                  <p className="text-[10px] text-[#A09060] leading-relaxed">{macro.goldImpact}</p>
+                </div>
+                <div className="border-l-2 border-[#6CB4FF] pl-3">
+                  <p className="text-[10px] text-[#6CB4FF] font-bold tracking-wider mb-1">CRYPTO</p>
+                  <p className="text-[10px] text-[#607090] leading-relaxed">{macro.cryptoImpact}</p>
+                </div>
+              </div>
+            ) : <div className="text-[#505050] text-xs">LOADING...</div>}
+          </div>
+
+          {/* Events */}
+          <div className="p-4">
+            <p className="bb-label mb-3">ECONOMIC CALENDAR</p>
+            {macro ? (
+              <div className="space-y-1">
+                {macro.todayEvents?.map((ev, i) => (
+                  <div key={i} className="flex items-start gap-2 py-1.5 border-b border-[#1A1A1A]">
+                    <span className="text-[10px] font-bold w-6 mt-0.5" style={{ color: impactColor(ev.impact) }}>!!!</span>
+                    <div className="min-w-0">
+                      <div className="flex gap-2 items-center mb-0.5">
+                        <span className="text-[9px] font-bold tracking-wider" style={{ color: impactColor(ev.impact) }}>{ev.impact}</span>
+                        <span className="text-[9px] text-[#FF3133] font-bold">● TODAY</span>
+                      </div>
+                      <p className="text-[11px] text-[#E0E0E0] font-bold">{ev.name}</p>
+                    </div>
+                  </div>
+                ))}
+                {macro.upcomingEvents.slice(0, 5).map((ev, i) => (
+                  <div key={i} className="flex items-start gap-2 py-1.5 border-b border-[#1A1A1A] last:border-0">
+                    <span className="text-[10px] font-mono text-[#404040] w-6 shrink-0 mt-0.5">
+                      {ev.impact === "HIGH" ? "HI" : ev.impact === "MEDIUM" ? "MD" : "LO"}
+                    </span>
+                    <div className="min-w-0">
+                      <p className="text-[11px] font-bold" style={{ color: impactColor(ev.impact) }}>{ev.name}</p>
+                      <p className="text-[9px] text-[#505050] font-mono">{ev.date}</p>
+                    </div>
+                  </div>
+                ))}
+                {!macro.upcomingEvents.length && !macro.todayEvents?.length && (
+                  <p className="text-[11px] text-[#505050]">NO MAJOR EVENTS SCHEDULED</p>
+                )}
+              </div>
+            ) : <div className="text-[#505050] text-xs">LOADING...</div>}
+          </div>
+
         </div>
       </div>
 
-      {/* ── Latest Signals ─────────────────────────────────────────────────── */}
-      <div className="space-y-4">
-        <h2 className="text-lg font-semibold border-b border-border pb-2">Latest Signals</h2>
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+      {/* ── Latest Signals ─────────────────────────────────────────────── */}
+      <div className="flex-1 overflow-auto">
+        <div className="bb-panel-header border-b border-[#1E1E1E] sticky top-0 z-10">
+          <span className="bb-label flex-1">LATEST SIGNALS</span>
+          <span className="text-[10px] text-[#505050]">REAL-TIME · AUTO-REFRESH 10s</span>
+        </div>
+
+        <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 divide-x divide-y divide-[#1E1E1E]">
           {signals?.map((signal) => {
-            const isBuy = signal.direction === 'BUY';
-            const isGold = signal.symbol === 'XAUUSD';
+            const isBuy  = signal.direction === "BUY";
+            const isGold = signal.symbol === "XAUUSD";
+            const conf   = signal.confidence;
+            const confColor = conf >= 75 ? "#00C073" : conf >= 65 ? "#F5C842" : "#FF8C42";
 
             return (
-              <Card key={signal.id} className="bg-card border-border flex flex-col" data-testid={`card-signal-${signal.id}`}>
-                <CardHeader className="p-4 pb-2 flex flex-row items-center justify-between space-y-0">
+              <div key={signal.id} className="bg-[#0D0D0D] p-0 flex flex-col" data-testid={`card-signal-${signal.id}`}>
+                {/* Card Header */}
+                <div className="flex items-center justify-between px-3 py-2 border-b border-[#1A1A1A]"
+                  style={{ background: isGold ? "#140E00" : "#000D1A" }}>
                   <div className="flex items-center gap-2">
-                    <Badge variant="outline" className={`font-mono ${isGold ? 'text-amber-500 border-amber-500/20 bg-amber-500/10' : 'text-blue-400 border-blue-400/20 bg-blue-400/10'}`}>
+                    <span className="text-[11px] font-bold tracking-wider"
+                      style={{ color: isGold ? "#F5C842" : "#6CB4FF" }}>
                       {signal.symbol}
-                    </Badge>
-                    <Badge variant={isBuy ? "default" : "destructive"} className={`font-bold ${isBuy ? 'bg-green-500/20 text-green-500 hover:bg-green-500/30' : 'bg-red-500/20 text-red-500 hover:bg-red-500/30'}`}>
+                    </span>
+                    <span className="text-[11px] font-bold px-2 py-0.5 border"
+                      style={{
+                        color:       isBuy ? "#00C073" : "#FF3133",
+                        borderColor: isBuy ? "#00C073" : "#FF3133",
+                        background:  isBuy ? "#00C07315" : "#FF313315",
+                      }}>
                       {signal.direction}
-                    </Badge>
+                    </span>
                   </div>
-                  <span className="text-xs text-muted-foreground font-mono">{formatDate(signal.createdAt)}</span>
-                </CardHeader>
-                <CardContent className="p-4 pt-2 flex-1 flex flex-col">
-                  <div className="grid grid-cols-2 gap-y-2 gap-x-4 text-sm font-mono mb-4">
-                    <div>
-                      <span className="text-muted-foreground text-xs block">ENTRY</span>
-                      <span className="font-bold">{formatPrice(signal.entryPrice, signal.symbol)}</span>
-                    </div>
-                    <div>
-                      <span className="text-muted-foreground text-xs block">STOP LOSS</span>
-                      <span className="text-red-400">{formatPrice(signal.stopLoss, signal.symbol)}</span>
-                    </div>
-                    <div className="col-span-2">
-                      <span className="text-muted-foreground text-xs block mb-1">TAKE PROFITS</span>
-                      <div className="grid grid-cols-3 gap-1">
-                        <div className="bg-green-500/5 border border-green-500/20 rounded px-1 py-1 text-center min-w-0">
-                          <span className="text-[9px] text-muted-foreground block">TP1</span>
-                          <span className="font-mono text-[9px] text-green-400 font-semibold block leading-tight">{formatPriceCompact(signal.takeProfit1)}</span>
-                        </div>
-                        <div className="bg-green-500/5 border border-green-500/20 rounded px-1 py-1 text-center min-w-0">
-                          <span className="text-[9px] text-muted-foreground block">TP2</span>
-                          <span className="font-mono text-[9px] text-green-500 font-semibold block leading-tight">{formatPriceCompact(signal.takeProfit2)}</span>
-                        </div>
-                        <div className="bg-green-500/5 border border-green-500/20 rounded px-1 py-1 text-center min-w-0">
-                          <span className="text-[9px] text-muted-foreground block">TP3</span>
-                          <span className="font-mono text-[9px] text-green-600 font-semibold block leading-tight">{formatPriceCompact(signal.takeProfit3)}</span>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
+                  <span className="text-[9px] text-[#505050] font-mono">{formatDate(signal.createdAt)}</span>
+                </div>
 
-                  <div className="mt-auto space-y-3">
-                    <div>
-                      <div className="flex justify-between text-xs mb-1">
-                        <span className="text-muted-foreground">Confidence</span>
-                        <span className={signal.confidence >= 70 ? 'text-green-500' : signal.confidence >= 50 ? 'text-yellow-500' : 'text-red-500'}>
-                          {signal.confidence}%
-                        </span>
-                      </div>
-                      <Progress
-                        value={signal.confidence}
-                        className="h-1.5"
-                        indicatorClassName={signal.confidence >= 70 ? 'bg-green-500' : signal.confidence >= 50 ? 'bg-yellow-500' : 'bg-red-500'}
-                      />
-                    </div>
+                {/* Price Grid */}
+                <div className="grid grid-cols-2 gap-0 border-b border-[#1A1A1A]">
+                  <div className="px-3 py-2 border-r border-[#1A1A1A]">
+                    <p className="bb-label mb-1">ENTRY</p>
+                    <p className="text-[13px] font-bold text-[#F0F0F0]">{formatPrice(signal.entryPrice, signal.symbol)}</p>
+                  </div>
+                  <div className="px-3 py-2">
+                    <p className="bb-label mb-1">STOP LOSS</p>
+                    <p className="text-[13px] font-bold text-[#FF3133]">{formatPrice(signal.stopLoss, signal.symbol)}</p>
+                  </div>
+                </div>
 
-                    <div className="flex items-center justify-between text-xs pt-2 border-t border-border">
-                      <div className="flex gap-2 text-muted-foreground">
-                        <span>{signal.timeframe}</span>
-                        <span>•</span>
-                        <span>{signal.strategy}</span>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        {signal.telegramSent && <Send className="h-3 w-3 text-blue-400" />}
-                        {signal.outcome && (
-                          <Badge variant="outline" className={signal.outcome === 'WIN' ? 'text-green-500 border-green-500/30' : 'text-red-500 border-red-500/30'}>
-                            {signal.outcome}
-                          </Badge>
-                        )}
-                        {!signal.outcome && (
-                          <Badge variant="outline" className="text-yellow-500 border-yellow-500/30">PENDING</Badge>
-                        )}
-                      </div>
+                {/* Take Profits */}
+                <div className="grid grid-cols-3 border-b border-[#1A1A1A]">
+                  {[
+                    { label: "TP1", val: signal.takeProfit1, color: "#7ECF8E" },
+                    { label: "TP2", val: signal.takeProfit2, color: "#00C073" },
+                    { label: "TP3", val: signal.takeProfit3, color: "#00A05A" },
+                  ].map(({ label, val, color }) => (
+                    <div key={label} className="px-2 py-1.5 border-r last:border-r-0 border-[#1A1A1A] text-center">
+                      <p className="bb-label mb-0.5">{label}</p>
+                      <p className="text-[10px] font-bold" style={{ color }}>{formatPriceCompact(val)}</p>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Confidence + meta */}
+                <div className="px-3 py-2 flex items-center justify-between gap-3 border-b border-[#1A1A1A]">
+                  <div className="flex items-center gap-2 flex-1">
+                    <span className="bb-label">CONF</span>
+                    <span className="text-[12px] font-bold" style={{ color: confColor }}>{conf}%</span>
+                    <div className="flex-1 h-1 bg-[#1A1A1A] relative">
+                      <div className="absolute left-0 top-0 bottom-0 transition-all" style={{ width: `${conf}%`, background: confColor }} />
                     </div>
                   </div>
-                </CardContent>
-              </Card>
+                  {signal.telegramSent && <Send className="h-3 w-3 shrink-0" style={{ color: "#6CB4FF" }} />}
+                </div>
+
+                {/* Strategy + outcome */}
+                <div className="px-3 py-2 flex items-center justify-between">
+                  <div className="min-w-0">
+                    <p className="text-[9px] text-[#505050] truncate">{signal.strategy}</p>
+                    <p className="text-[9px] text-[#404040]">RSI {signal.rsi.toFixed(1)} · MACD {signal.macd.toFixed(2)}</p>
+                  </div>
+                  {signal.outcome ? (
+                    <span className="text-[10px] font-bold px-2 py-0.5 border"
+                      style={{
+                        color:       signal.outcome === "WIN" ? "#00C073" : "#FF3133",
+                        borderColor: signal.outcome === "WIN" ? "#00C073" : "#FF3133",
+                      }}>
+                      {signal.outcome}
+                    </span>
+                  ) : (
+                    <span className="text-[10px] font-bold px-2 py-0.5 border border-[#404040] text-[#606060]">
+                      PENDING
+                    </span>
+                  )}
+                </div>
+              </div>
             );
           })}
+
+          {(!signals || signals.length === 0) && (
+            <div className="col-span-4 py-16 text-center text-[#505050] text-xs tracking-widest">
+              SCANNING MARKETS... NO SIGNALS YET
+            </div>
+          )}
         </div>
       </div>
     </div>
