@@ -1,22 +1,26 @@
 openapi: 3.1.0
 info:
-  # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: Scalping Terminal API for XAU/USD & Binance Futures signals
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: signals
+    description: Trading signals
+  - name: stats
+    description: Performance statistics
+  - name: settings
+    description: Signal engine settings
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
@@ -24,6 +28,172 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /signals:
+    get:
+      operationId: getSignals
+      tags: [signals]
+      summary: Get all recent signals
+      parameters:
+        - name: symbol
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: direction
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: List of signals
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SignalList"
+
+  /signals/latest:
+    get:
+      operationId: getLatestSignals
+      tags: [signals]
+      summary: Get the most recent signal per symbol
+      responses:
+        "200":
+          description: Latest signals per symbol
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SignalList"
+
+  /signals/{id}:
+    get:
+      operationId: getSignal
+      tags: [signals]
+      summary: Get a specific signal
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Signal detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Signal"
+        "404":
+          description: Not found
+
+  /signals/{id}/outcome:
+    patch:
+      operationId: updateSignalOutcome
+      tags: [signals]
+      summary: Update a signal outcome (TP/SL hit)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateOutcomeBody"
+      responses:
+        "200":
+          description: Updated signal
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Signal"
+        "404":
+          description: Not found
+
+  /stats:
+    get:
+      operationId: getStats
+      tags: [stats]
+      summary: Get overall performance statistics
+      responses:
+        "200":
+          description: Performance stats
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Stats"
+
+  /stats/symbol/{symbol}:
+    get:
+      operationId: getSymbolStats
+      tags: [stats]
+      summary: Get stats for a specific symbol
+      parameters:
+        - name: symbol
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Symbol stats
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SymbolStats"
+
+  /settings:
+    get:
+      operationId: getSettings
+      tags: [settings]
+      summary: Get engine settings
+      responses:
+        "200":
+          description: Current settings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Settings"
+    patch:
+      operationId: updateSettings
+      tags: [settings]
+      summary: Update engine settings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateSettingsBody"
+      responses:
+        "200":
+          description: Updated settings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Settings"
+
+  /engine/trigger:
+    post:
+      operationId: triggerEngine
+      tags: [signals]
+      summary: Manually trigger the signal engine for all symbols
+      responses:
+        "200":
+          description: Engine triggered
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TriggerResult"
+
 components:
   schemas:
     HealthStatus:
@@ -34,3 +204,229 @@ components:
       required:
         - status
 
+    Signal:
+      type: object
+      properties:
+        id:
+          type: integer
+        symbol:
+          type: string
+        direction:
+          type: string
+          description: "BUY or SELL"
+        entryPrice:
+          type: number
+        stopLoss:
+          type: number
+        takeProfit1:
+          type: number
+        takeProfit2:
+          type: number
+        takeProfit3:
+          type: number
+        confidence:
+          type: number
+          description: "0-100 confidence score"
+        timeframe:
+          type: string
+        strategy:
+          type: string
+        rsi:
+          type: number
+        emaFast:
+          type: number
+        emaSlow:
+          type: number
+        macd:
+          type: number
+        macdSignal:
+          type: number
+        bbUpper:
+          type: number
+        bbLower:
+          type: number
+        bbMiddle:
+          type: number
+        volume:
+          type: number
+        outcome:
+          type: ["string", "null"]
+          description: "WIN, LOSS, or null if pending"
+        telegramSent:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - symbol
+        - direction
+        - entryPrice
+        - stopLoss
+        - takeProfit1
+        - takeProfit2
+        - takeProfit3
+        - confidence
+        - timeframe
+        - strategy
+        - rsi
+        - emaFast
+        - emaSlow
+        - macd
+        - macdSignal
+        - bbUpper
+        - bbLower
+        - bbMiddle
+        - volume
+        - outcome
+        - telegramSent
+        - createdAt
+        - updatedAt
+
+    SignalList:
+      type: array
+      items:
+        $ref: "#/components/schemas/Signal"
+
+    UpdateOutcomeBody:
+      type: object
+      properties:
+        outcome:
+          type: string
+          enum: [WIN, LOSS]
+      required:
+        - outcome
+
+    Stats:
+      type: object
+      properties:
+        totalSignals:
+          type: integer
+        wins:
+          type: integer
+        losses:
+          type: integer
+        pending:
+          type: integer
+        winRate:
+          type: number
+        avgConfidence:
+          type: number
+        bySymbol:
+          type: array
+          items:
+            $ref: "#/components/schemas/SymbolStats"
+      required:
+        - totalSignals
+        - wins
+        - losses
+        - pending
+        - winRate
+        - avgConfidence
+        - bySymbol
+
+    SymbolStats:
+      type: object
+      properties:
+        symbol:
+          type: string
+        totalSignals:
+          type: integer
+        wins:
+          type: integer
+        losses:
+          type: integer
+        winRate:
+          type: number
+        avgConfidence:
+          type: number
+        lastSignalAt:
+          type: ["string", "null"]
+      required:
+        - symbol
+        - totalSignals
+        - wins
+        - losses
+        - winRate
+        - avgConfidence
+        - lastSignalAt
+
+    Settings:
+      type: object
+      properties:
+        id:
+          type: integer
+        engineEnabled:
+          type: boolean
+        scanIntervalSeconds:
+          type: integer
+        minConfidence:
+          type: integer
+        symbols:
+          type: array
+          items:
+            type: string
+        telegramEnabled:
+          type: boolean
+        rsiOversold:
+          type: integer
+        rsiOverbought:
+          type: integer
+        emaFastPeriod:
+          type: integer
+        emaSlowPeriod:
+          type: integer
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - engineEnabled
+        - scanIntervalSeconds
+        - minConfidence
+        - symbols
+        - telegramEnabled
+        - rsiOversold
+        - rsiOverbought
+        - emaFastPeriod
+        - emaSlowPeriod
+        - updatedAt
+
+    UpdateSettingsBody:
+      type: object
+      properties:
+        engineEnabled:
+          type: boolean
+        scanIntervalSeconds:
+          type: integer
+        minConfidence:
+          type: integer
+        telegramEnabled:
+          type: boolean
+        rsiOversold:
+          type: integer
+        rsiOverbought:
+          type: integer
+        emaFastPeriod:
+          type: integer
+        emaSlowPeriod:
+          type: integer
+
+    TriggerResult:
+      type: object
+      properties:
+        triggered:
+          type: boolean
+        newSignals:
+          type: integer
+        symbols:
+          type: array
+          items:
+            type: string
+      required:
+        - triggered
+        - newSignals
+        - symbols

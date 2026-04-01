@@ -1,0 +1,31 @@
+kind = "web"
+previewPath = "/"
+title = "Scalping Terminal"
+version = "1.0.0"
+id = "artifacts/scalping-terminal"
+router = "path"
+
+[[integratedSkills]]
+name = "react-vite"
+version = "1.0.0"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 25019
+
+[services.development]
+run = "pnpm --filter @workspace/scalping-terminal run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/scalping-terminal", "run", "build" ]
+publicDir = "artifacts/scalping-terminal/dist/public"
+serve = "static"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "25019"
+BASE_PATH = "/"
