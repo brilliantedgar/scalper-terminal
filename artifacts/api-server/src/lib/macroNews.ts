@@ -21,6 +21,7 @@ export interface MacroSentiment {
   sentimentBias: "BULLISH" | "BEARISH" | "NEUTRAL";
   confidenceModifier: number;
   cryptoImpact: string;
+  goldImpact: string;
   summary: string;
   fetchedAt: string;
 }
@@ -243,6 +244,7 @@ export async function getMacroSentiment(): Promise<MacroSentiment> {
   }
 
   const cryptoImpact = buildCryptoImpact(fearGreed, todayEvents, upcomingEvents);
+  const goldImpact   = buildGoldImpact(fearGreed, todayEvents, upcomingEvents);
 
   const result: MacroSentiment = {
     fearGreed,
@@ -251,6 +253,7 @@ export async function getMacroSentiment(): Promise<MacroSentiment> {
     sentimentBias,
     confidenceModifier: Math.max(-20, Math.min(10, confidenceModifier)),
     cryptoImpact,
+    goldImpact,
     summary: summaryParts.length > 0 ? summaryParts.join(" | ") : "No major macro catalysts",
     fetchedAt: new Date().toISOString(),
   };
@@ -280,7 +283,42 @@ function buildCryptoImpact(
   return parts.length > 0 ? parts.join(". ") : "Macro environment is calm — technicals dominate.";
 }
 
-// ── Per-direction confidence modifier ───────────────────────────────────────
+function buildGoldImpact(
+  fearGreed: FearGreedData | null,
+  todayEvents: EconomicEvent[],
+  upcoming: EconomicEvent[]
+): string {
+  const parts: string[] = [];
+
+  // Gold reacts OPPOSITE to crypto on risk sentiment
+  if (todayEvents.some((e) => e.type === "FOMC"))
+    parts.push("FOMC today — rate hike = initial gold sell-off; hold for reversal. Dovish = strong gold BUY.");
+  if (todayEvents.some((e) => e.type === "NFP"))
+    parts.push("NFP today — strong jobs = USD up = gold down. Weak jobs = gold rally.");
+  if (todayEvents.some((e) => e.type === "CPI"))
+    parts.push("CPI today — hot CPI = inflation hedge demand but Fed hawks; wait for first move to confirm direction.");
+  if (todayEvents.some((e) => e.type === "PPI"))
+    parts.push("PPI today — upstream inflation signal; moderate gold impact.");
+  if (todayEvents.some((e) => e.type === "FOMC_MINUTES"))
+    parts.push("FOMC Minutes today — hawkish tone = gold pressure; dovish wording = gold lift.");
+
+  const next = upcoming.find((e) => e.impact === "HIGH" && e.date > toDateStr(new Date()));
+  if (next) parts.push(`Next major gold catalyst: ${next.name} on ${next.date}.`);
+
+  if (fearGreed) {
+    const v = fearGreed.value;
+    if (v <= 25) parts.push("Extreme Fear in markets — safe-haven demand supports GOLD BUY.");
+    else if (v <= 40) parts.push("Market fear environment — mild safe-haven bid for gold.");
+    else if (v >= 80) parts.push("Extreme Greed — risk-on flows reduce gold demand; SELL bias for gold.");
+    else if (v >= 65) parts.push("Greed reading — risk-on headwinds for gold; lighter BUY signals.");
+  }
+
+  return parts.length > 0
+    ? parts.join(" ")
+    : "No major gold catalysts — technicals dominate. London session breakouts most reliable.";
+}
+
+// ── Crypto directional modifier (risk-on/risk-off = crypto follows) ───────────
 export function getDirectionalModifier(
   macro: MacroSentiment,
   direction: "BUY" | "SELL"
@@ -289,7 +327,7 @@ export function getDirectionalModifier(
 
   if (macro.fearGreed) {
     const v = macro.fearGreed.value;
-    // Fear favors SELL, Greed favors BUY — asymmetric boost/penalty
+    // Fear favors SELL crypto, Greed favors BUY crypto
     if (direction === "BUY" && v <= 25) modifier -= 8;
     if (direction === "BUY" && v >= 75) modifier += 5;
     if (direction === "SELL" && v <= 25) modifier += 5;
@@ -297,4 +335,45 @@ export function getDirectionalModifier(
   }
 
   return Math.max(-20, Math.min(10, modifier));
+}
+
+// ── Gold directional modifier (safe-haven = INVERSE to crypto) ───────────────
+export function getGoldDirectionalModifier(
+  macro: MacroSentiment,
+  direction: "BUY" | "SELL"
+): number {
+  let modifier = 0;
+
+  // Event penalty — avoid trading XAU/USD around major news
+  const highImpactToday = macro.todayEvents.filter((e) => e.impact === "HIGH");
+  if (highImpactToday.some((e) => ["FOMC", "NFP"].includes(e.type))) {
+    modifier -= 15; // FOMC & NFP = most volatile for gold
+  } else if (highImpactToday.some((e) => ["CPI", "PPI"].includes(e.type))) {
+    modifier -= 10;
+  } else if (highImpactToday.length > 0) {
+    modifier -= 6;
+  }
+
+  // Tomorrow warning
+  const tomorrow = toDateStr(new Date(Date.now() + 86400000));
+  const tomorrowHigh = macro.upcomingEvents.filter((e) => e.date === tomorrow && e.impact === "HIGH");
+  if (tomorrowHigh.length > 0 && highImpactToday.length === 0) modifier -= 5;
+
+  // Fear & Greed — gold is a SAFE HAVEN so fear = bullish gold, greed = bearish gold
+  if (macro.fearGreed) {
+    const v = macro.fearGreed.value;
+    if (direction === "BUY") {
+      if (v <= 20) modifier += 10;       // Extreme Fear → strong safe-haven buy
+      else if (v <= 40) modifier += 5;   // Fear → mild safe-haven demand
+      else if (v >= 80) modifier -= 8;   // Extreme Greed → risk-on, gold sells off
+      else if (v >= 65) modifier -= 4;   // Greed → mild headwind
+    } else { // SELL gold
+      if (v >= 80) modifier += 8;        // Extreme Greed → gold sells off, SELL confirmed
+      else if (v >= 65) modifier += 4;   // Greed → mild SELL support
+      else if (v <= 20) modifier -= 8;   // Extreme Fear → safe-haven bid opposes SELL
+      else if (v <= 40) modifier -= 4;   // Fear → mild headwind for SELL
+    }
+  }
+
+  return Math.max(-20, Math.min(12, modifier));
 }

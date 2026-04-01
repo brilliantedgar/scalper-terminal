@@ -3,7 +3,8 @@ import { desc, eq } from "drizzle-orm";
 import { ema, rsi, macd, bollingerBands } from "./indicators";
 import { fetchCandles } from "./marketData";
 import { sendTelegramSignal } from "./telegram";
-import { getMacroSentiment, getDirectionalModifier } from "./macroNews";
+import { getMacroSentiment, getDirectionalModifier, getGoldDirectionalModifier } from "./macroNews";
+import { analyzeGoldSignal } from "./goldStrategy";
 import { logger } from "./logger";
 
 interface SignalResult {
@@ -202,39 +203,63 @@ export async function runSignalEngine(): Promise<{ newSignals: number; symbols: 
 
   for (const symbol of symbols) {
     try {
-      const candles = await fetchCandles(symbol, "5m", 100);
+      const isGold = symbol === "XAUUSD";
+      // Gold needs more candles for indicators like EMA50 + StochRSI
+      const candleLimit = isGold ? 150 : 100;
+      const candles = await fetchCandles(symbol, "5m", candleLimit);
       if (candles.length < 30) {
         logger.warn({ symbol, count: candles.length }, "Not enough candles");
         continue;
       }
 
-      const closes = candles.map((c) => c.close);
-      const highs = candles.map((c) => c.high);
-      const lows = candles.map((c) => c.low);
-      const volumes = candles.map((c) => c.volume);
+      let signal: ReturnType<typeof analyzeSignal> | ReturnType<typeof analyzeGoldSignal>;
 
-      const signal = analyzeSignal(
-        symbol,
-        closes,
-        highs,
-        lows,
-        volumes,
-        settings.emaFastPeriod,
-        settings.emaSlowPeriod,
-        settings.rsiOversold,
-        settings.rsiOverbought
-      );
+      if (isGold) {
+        // ── XAU/USD: Specialized gold scalping strategy ──────────────────
+        signal = analyzeGoldSignal(candles);
+        if (!signal) {
+          logger.debug({ symbol }, "No gold signal generated");
+          continue;
+        }
+        // Apply gold-specific macro modifier (safe-haven logic)
+        if (macro) {
+          const goldMod = getGoldDirectionalModifier(macro, signal.direction);
+          signal.confidence = Math.max(10, Math.min(95, signal.confidence + goldMod));
+          logger.info(
+            { symbol, goldMod, finalConf: signal.confidence, session: (signal as any).session },
+            "Gold signal with macro adjustment"
+          );
+        }
+      } else {
+        // ── Crypto: Generic multi-factor strategy ────────────────────────
+        const closes = candles.map((c) => c.close);
+        const highs = candles.map((c) => c.high);
+        const lows = candles.map((c) => c.low);
+        const volumes = candles.map((c) => c.volume);
 
-      if (!signal) {
-        logger.debug({ symbol }, "No signal generated");
-        continue;
-      }
+        signal = analyzeSignal(
+          symbol,
+          closes,
+          highs,
+          lows,
+          volumes,
+          settings.emaFastPeriod,
+          settings.emaSlowPeriod,
+          settings.rsiOversold,
+          settings.rsiOverbought
+        );
 
-      // Apply macro confidence modifier (only for crypto symbols)
-      if (macro && symbol !== "XAUUSD") {
-        const macroMod = getDirectionalModifier(macro, signal.direction);
-        signal.confidence = Math.max(10, Math.min(95, signal.confidence + macroMod));
-        logger.debug({ symbol, macroMod, finalConfidence: signal.confidence }, "Macro modifier applied");
+        if (!signal) {
+          logger.debug({ symbol }, "No signal generated");
+          continue;
+        }
+
+        // Apply crypto macro modifier
+        if (macro) {
+          const macroMod = getDirectionalModifier(macro, signal.direction);
+          signal.confidence = Math.max(10, Math.min(95, signal.confidence + macroMod));
+          logger.debug({ symbol, macroMod, finalConfidence: signal.confidence }, "Macro modifier applied");
+        }
       }
 
       if (signal.confidence < settings.minConfidence) {

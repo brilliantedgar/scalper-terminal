@@ -158,7 +158,7 @@ export default function Dashboard() {
             </CardContent>
           </Card>
 
-          {/* Market Bias & Summary */}
+          {/* Market Bias & Impact */}
           <Card className="bg-card border-border">
             <CardContent className="p-4">
               <p className="text-xs text-muted-foreground uppercase font-bold mb-3">Macro Bias</p>
@@ -170,13 +170,22 @@ export default function Dashboard() {
                     </Badge>
                     {macro.confidenceModifier !== 0 && (
                       <span className={`text-xs font-mono ${macro.confidenceModifier > 0 ? 'text-green-400' : 'text-red-400'}`}>
-                        {macro.confidenceModifier > 0 ? `+${macro.confidenceModifier}` : macro.confidenceModifier}% conf adj
+                        {macro.confidenceModifier > 0 ? `+${macro.confidenceModifier}` : macro.confidenceModifier}% adj
                       </span>
                     )}
                   </div>
                   <p className="text-xs text-muted-foreground leading-relaxed">{macro.summary}</p>
-                  <div className="border-t border-border pt-2">
-                    <p className="text-[10px] text-blue-300 leading-relaxed">{macro.cryptoImpact}</p>
+
+                  {/* XAU/USD Gold Impact */}
+                  <div className="border border-amber-500/20 bg-amber-500/5 rounded p-2">
+                    <p className="text-[10px] text-amber-400 font-semibold uppercase mb-1">XAU/USD Outlook</p>
+                    <p className="text-[10px] text-amber-300/80 leading-relaxed">{macro.goldImpact}</p>
+                  </div>
+
+                  {/* Crypto Impact */}
+                  <div className="border border-blue-500/20 bg-blue-500/5 rounded p-2">
+                    <p className="text-[10px] text-blue-400 font-semibold uppercase mb-1">Crypto Outlook</p>
+                    <p className="text-[10px] text-blue-300/80 leading-relaxed">{macro.cryptoImpact}</p>
                   </div>
                 </div>
               ) : (

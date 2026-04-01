@@ -16,6 +16,7 @@ export interface MacroSentiment {
   sentimentBias: MacroSentimentSentimentBias;
   confidenceModifier: number;
   cryptoImpact: string;
+  goldImpact: string;
   summary: string;
   fetchedAt: Date;
 }

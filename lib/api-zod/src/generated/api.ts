@@ -297,6 +297,7 @@ export const GetMacroSentimentResponse = zod.object({
   sentimentBias: zod.enum(["BULLISH", "BEARISH", "NEUTRAL"]),
   confidenceModifier: zod.number(),
   cryptoImpact: zod.string(),
+  goldImpact: zod.string(),
   summary: zod.string(),
   fetchedAt: zod.coerce.date(),
 });
